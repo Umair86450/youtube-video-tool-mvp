@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$TOOL_INPUT.file_path\"; case \"$f\" in *audio/*_segments.json|*audio/*_timestamps.json|*audio/*_broll.json|*footage_cache/usage_log.json) python3 -c \"import json; json.load(open('$f'))\" || echo \"WARNING: $f is not valid JSON — check the last edit\" ;; esac"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|Read",
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "File: $TOOL_INPUT.file_path. If this file is named .env, or its content would contain PEXELS_API_KEY or another secret value, deny unless the user explicitly asked to view or edit secrets in this exact turn. Otherwise allow."
+          }
+        ]
+      }
+    ]
+  }
+}

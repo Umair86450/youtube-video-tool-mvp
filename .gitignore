@@ -1,0 +1,48 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv/
+
+# Secrets
+.env
+
+# Generated pipeline artifacts
+audio/*.mp3
+audio/*.json
+footage_cache/*.mp4
+footage_cache/usage_log.json
+output/
+
+# Secrets (keep the example file)
+.env.*
+!.env.example
+*.pem
+*.key
+.streamlit/secrets.toml
+
+# Claude Code local files
+.claude/settings.local.json
+.claude/*.local.*
+
+# OS / editor files
+.DS_Store
+.idea/
+.vscode/
+
+# Logs and caches
+*.log
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Large media (any location)
+*.mp4
+*.mp3
+*.wav
+*.mov

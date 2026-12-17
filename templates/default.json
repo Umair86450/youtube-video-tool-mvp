@@ -1,0 +1,12 @@
+{
+  "aspect_ratio": "1:1",
+  "width": 1440,
+  "height": 1440,
+  "font": "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+  "font_size": 85,
+  "text_color": "#FFFFFF",
+  "highlight_color": "#FFD700",
+  "transition": "fade",
+  "transition_duration": 0.3,
+  "caption_position": "center-bottom-safe-zone"
+}

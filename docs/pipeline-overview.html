@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pipeline Overview — Social Video Automation MVP</title>
+<style>
+  :root {
+    --bg: #EDEEF0;
+    --surface: #FFFFFF;
+    --surface-2: #F5F5F7;
+    --text: #1B1E24;
+    --text-muted: #5B616E;
+    --accent: #C1622B;
+    --accent-soft: #F0DDCB;
+    --border: #D7D9DE;
+    --code-bg: #1B1E24;
+    --code-text: #E8E9EC;
+    --shadow: 0 1px 2px rgba(20, 22, 26, 0.04), 0 8px 24px rgba(20, 22, 26, 0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161A;
+      --surface: #1D2026;
+      --surface-2: #20242B;
+      --text: #E8E9EC;
+      --text-muted: #9AA0AC;
+      --accent: #E08A4E;
+      --accent-soft: #3A2A1C;
+      --border: #2B2F37;
+      --code-bg: #0E1013;
+      --code-text: #D9DBE0;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Arial, sans-serif;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 56px 24px 96px;
+  }
+
+  header.top {
+    margin-bottom: 48px;
+  }
+
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 12px;
+  }
+
+  h1 {
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    margin: 0 0 14px;
+    text-wrap: balance;
+  }
+
+  .lede {
+    font-size: 17px;
+    color: var(--text-muted);
+    max-width: 62ch;
+    margin: 0;
+  }
+
+  .meta-row {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-top: 20px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .meta-row strong { color: var(--text); font-weight: 600; }
+
+  h2 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin: 0 0 20px;
+    padding-top: 8px;
+  }
+
+  section { margin-bottom: 56px; }
+
+  /* Pipeline timeline */
+  .timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .stage {
+    display: grid;
+    grid-template-columns: 40px 1fr;
+    gap: 20px;
+    position: relative;
+  }
+
+  .stage-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .stage-num {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1.5px solid var(--accent);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+    z-index: 1;
+  }
+
+  .stage-line {
+    flex: 1;
+    width: 1.5px;
+    background: var(--border);
+    margin: 4px 0;
+    min-height: 24px;
+  }
+
+  .stage:last-child .stage-line { display: none; }
+
+  .stage-body {
+    padding-bottom: 32px;
+  }
+
+  .stage-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+  }
+
+  .stage-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+
+  .stage-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  .tool-badge {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .stage-desc {
+    font-size: 14.5px;
+    color: var(--text-muted);
+    margin: 0 0 12px;
+  }
+
+  .io-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    flex-wrap: wrap;
+  }
+
+  .io-tag {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 8px;
+    color: var(--text);
+  }
+
+  .io-arrow { color: var(--text-muted); }
+
+  /* Review loop callout */
+  .loop-note {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-top: 8px;
+    font-size: 14px;
+  }
+  .loop-note strong { display: block; margin-bottom: 4px; font-size: 14.5px; }
+
+  /* Stack table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    font-size: 14px;
+  }
+  thead th {
+    text-align: left;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background: var(--surface-2);
+    padding: 12px 16px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  td.cost { color: var(--accent); font-weight: 600; white-space: nowrap; }
+
+  .table-wrap { overflow-x: auto; }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .stage-card { transition: box-shadow 0.15s ease; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="top">
+    <p class="eyebrow">Internal — Engineering Overview</p>
+    <h1>Script to Draft Video, in Five Stages</h1>
+    <p class="lede">
+      A local, low-cost pipeline that turns a plain-text script into a matched, voiced,
+      captioned short-form video for LinkedIn/social — no cloud infra, no per-seat SaaS bill.
+    </p>
+    <div class="meta-row">
+      <span><strong>Status:</strong> MVP, single channel, single template</span>
+      <span><strong>Output:</strong> Square (1:1) / vertical (4:5), 30s–3min</span>
+      <span><strong>Cost:</strong> Near-zero (free tools + existing Claude subscription)</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>How a script becomes a video</h2>
+    <div class="timeline">
+
+      <div class="stage">
+        <div class="stage-rail">
+          <div class="stage-num">1</div>
+          <div class="stage-line"></div>
+        </div>
+        <div class="stage-body">
+          <div class="stage-card">
+            <div class="stage-head">
+              <p class="stage-title">Segment the script</p>
+              <span class="tool-badge">Claude Code CLI</span>
+            </div>
+            <p class="stage-desc">
+              The raw script is split into ~5-second spoken segments. Each segment gets
+              keywords extracted for later B-roll search — done in one batched
+              <code>claude -p</code> call per script, not per segment.
+            </p>
+            <div class="io-row">
+              <span class="io-tag">scripts/*.txt</span>
+              <span class="io-arrow">→</span>
+              <span class="io-tag">audio/*_segments.json</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-rail">
+          <div class="stage-num">2</div>
+          <div class="stage-line"></div>
+        </div>
+        <div class="stage-body">
+          <div class="stage-card">
+            <div class="stage-head">
+              <p class="stage-title">Generate voiceover</p>
+              <span class="tool-badge">Edge-TTS</span>
+            </div>
+            <p class="stage-desc">
+              Segments are synthesized into a single voiceover track. Word-level timestamps
+              come back for free from Edge-TTS, which is what later drives caption sync.
+            </p>
+            <div class="io-row">
+              <span class="io-tag">*_segments.json</span>
+              <span class="io-arrow">→</span>
+              <span class="io-tag">audio/*.mp3</span>
+              <span class="io-tag">*_timestamps.json</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-rail">
+          <div class="stage-num">3</div>
+          <div class="stage-line"></div>
+        </div>
+        <div class="stage-body">
+          <div class="stage-card">
+            <div class="stage-head">
+              <p class="stage-title">Match B-roll footage</p>
+              <span class="tool-badge">Pexels + Claude Code CLI</span>
+            </div>
+            <p class="stage-desc">
+              Each segment's keywords query the Pexels API for candidate clips. Claude ranks
+              the candidates per segment and picks the best match; a usage log prevents the
+              same clip repeating across runs.
+            </p>
+            <div class="io-row">
+              <span class="io-tag">*_segments.json</span>
+              <span class="io-arrow">→</span>
+              <span class="io-tag">*_broll.json</span>
+              <span class="io-tag">footage_cache/*.mp4</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-rail">
+          <div class="stage-num">4</div>
+          <div class="stage-line"></div>
+        </div>
+        <div class="stage-body">
+          <div class="stage-card">
+            <div class="stage-head">
+              <p class="stage-title">Assemble the draft</p>
+              <span class="tool-badge">FFmpeg</span>
+            </div>
+            <p class="stage-desc">
+              Clips, voiceover, and text overlays are composited into a low-res draft for
+              fast iteration — square/vertical framing per <code>templates/default.json</code>,
+              never widescreen.
+            </p>
+            <div class="io-row">
+              <span class="io-tag">segments + audio + broll</span>
+              <span class="io-arrow">→</span>
+              <span class="io-tag">output/draft/*.mp4</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-rail">
+          <div class="stage-num">5</div>
+        </div>
+        <div class="stage-body">
+          <div class="stage-card">
+            <div class="stage-head">
+              <p class="stage-title">Human review → final render</p>
+              <span class="tool-badge">Streamlit</span>
+            </div>
+            <p class="stage-desc">
+              A local review UI plays the draft. Approve → FFmpeg re-renders at full
+              resolution. Adjust → sends the segment back to B-roll ranking (step 3) instead
+              of restarting the whole pipeline.
+            </p>
+            <div class="io-row">
+              <span class="io-tag">output/draft/*.mp4</span>
+              <span class="io-arrow">→</span>
+              <span class="io-tag">output/final/*.mp4</span>
+            </div>
+            <div class="loop-note">
+              <div>
+                <strong>Review loop</strong>
+                Adjusting a segment doesn't re-run TTS or re-segment the script — it only
+                loops back into B-roll ranking, so review iterations stay cheap.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>Tech stack &amp; cost per stage</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Stage</th>
+            <th>Tool</th>
+            <th>Cost</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Segmentation &amp; B-roll ranking</td>
+            <td>Claude Code CLI (<code>claude -p</code>)</td>
+            <td class="cost">Included in subscription</td>
+          </tr>
+          <tr>
+            <td>Voiceover + timestamps</td>
+            <td>Edge-TTS</td>
+            <td class="cost">Free</td>
+          </tr>
+          <tr>
+            <td>B-roll footage</td>
+            <td>Pexels API</td>
+            <td class="cost">Free</td>
+          </tr>
+          <tr>
+            <td>Video assembly &amp; render</td>
+            <td>FFmpeg (local)</td>
+            <td class="cost">Free</td>
+          </tr>
+          <tr>
+            <td>Background music</td>
+            <td>Pixabay Music (manual pack)</td>
+            <td class="cost">Free</td>
+          </tr>
+          <tr>
+            <td>Review interface</td>
+            <td>Streamlit (local)</td>
+            <td class="cost">Free</td>
+          </tr>
+          <tr>
+            <td>Storage</td>
+            <td>Local filesystem, plain JSON — no database</td>
+            <td class="cost">Free</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    Single machine, single channel, single style template — this MVP validates B-roll
+    matching accuracy and voice-sync quality before scaling to more platforms or volume.
+    Full spec: <code>docs/spec.md</code> · Architecture decision record: <code>docs/architecture.md</code>
+  </footer>
+
+</div>
+</body>
+</html>

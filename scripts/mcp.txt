@@ -1,0 +1,37 @@
+Have you ever wondered how AI can do more than just answer your questions?
+
+Imagine an AI assistant that can read your emails, manage your files, update your CRM, and even schedule meetings automatically.
+
+This is where MCP and Connectors come in!
+
+First, let's understand what MCP is.
+
+MCP stands for Model Context Protocol. In simple words, MCP is like a bridge that connects AI assistants with external tools and applications.
+
+For example, imagine you have an AI assistant and you want it to access Google Drive. MCP helps the AI communicate with Google Drive so it can find files, read documents, and perform supported actions with your permission.
+
+Now, what is a Connector?
+
+A Connector is a ready-made integration that connects AI with applications like Gmail, Google Drive, Slack, and other services.
+
+Think of it like plugging a charger into a socket. You connect the app, give the required permissions, and your AI assistant can use its available features.
+
+But here is the interesting part!
+
+We can use MCP and Connectors to create powerful AI-powered Digital Workers.
+
+For example:
+
+Number one: An Email Assistant that reads emails, summarizes messages, and drafts replies.
+
+Number two: A Customer Support Worker that answers common questions and creates support tickets.
+
+Number three: A Sales Assistant that accesses CRM data, updates customer records, and prepares sales reports.
+
+We can also create HR assistants, research assistants, marketing assistants, and project management assistants.
+
+So, MCP and Connectors help AI move beyond conversations and become a real Digital Worker.
+
+The future is not just AI that talks, but AI that works!
+
+Thanks for watching!
