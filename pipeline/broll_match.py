@@ -207,6 +207,18 @@ def main():
     api_key = load_api_key()
     segments = json.loads(segments_path.read_text(encoding="utf-8"))
 
+    # Hybrid mode: segments tagged "diagram" in visuals.json need no stock footage.
+    visuals_path = AUDIO_DIR / f"{name}_visuals.json"
+    if visuals_path.exists():
+        visuals = json.loads(visuals_path.read_text(encoding="utf-8"))
+        diagram_ids = {v["segment_id"] for v in visuals if v["mode"] == "diagram"}
+        segments = [seg for seg in segments if seg["id"] not in diagram_ids]
+        print(f"{len(diagram_ids)} diagram segment(s) skipped, matching {len(segments)} stock segment(s)")
+        if not segments:
+            (AUDIO_DIR / f"{name}_broll.json").write_text("[]", encoding="utf-8")
+            print("All segments are diagrams - no B-roll needed")
+            return
+
     segments_with_candidates = []
     for seg in segments:
         keywords = seg["keywords"] or [seg["text"][:50]]

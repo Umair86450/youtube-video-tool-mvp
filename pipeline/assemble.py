@@ -28,6 +28,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import diagram_render  # noqa: E402
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 AUDIO_DIR = PROJECT_ROOT / "audio"
 OUTPUT_DIR = PROJECT_ROOT / "output"
@@ -342,6 +345,14 @@ def main():
     text_by_seg = {s["id"]: s["text"] for s in segments}
     ts_by_seg = {t["segment_id"]: t for t in timestamps}
 
+    # Optional (hybrid mode): which segments show a generated diagram instead of stock footage
+    visuals_path = AUDIO_DIR / f"{name}_visuals.json"
+    diagram_by_seg = {}
+    if visuals_path.exists():
+        diagram_by_seg = {
+            v["segment_id"]: v["diagram"] for v in load_json(visuals_path) if v["mode"] == "diagram"
+        }
+
     out_dir = OUTPUT_DIR / mode
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -350,10 +361,6 @@ def main():
         segment_clip_paths = []
 
         for seg_id in sorted(durations.keys()):
-            if seg_id not in broll_by_seg:
-                print(f"WARNING: no B-roll for segment {seg_id} - skipping", file=sys.stderr)
-                continue
-
             duration = durations[seg_id]
             if duration <= 0:
                 print(
@@ -364,11 +371,34 @@ def main():
                 )
                 continue
 
-            clip_path = PROJECT_ROOT / broll_by_seg[seg_id]["local_path"]
-            clip_duration = broll_by_seg[seg_id].get("clip_duration", 0)
-            text = text_by_seg.get(seg_id, "")
-
             ts = ts_by_seg[seg_id]
+            text = text_by_seg.get(seg_id, "")
+            seg_template = template
+
+            clip_path = None
+            clip_duration = 0
+            if seg_id in diagram_by_seg:
+                # Diagram clip is rendered per segment; its caption is smaller to leave room for the diagram.
+                try:
+                    clip_path = tmp / f"diagram_{seg_id}.mp4"
+                    diagram_render.render_diagram_clip(
+                        diagram_by_seg[seg_id], ts.get("words", []), ts["start"], duration,
+                        resolution[0], template["font"], template["highlight_color"],
+                        settings["preset"], settings["crf"], clip_path,
+                    )
+                    seg_template = {**template, "font_size": template.get("diagram_font_size", 62)}
+                    clip_duration = 0  # forces the loop path in render_segment_clip: no seek into the clip
+                except (ValueError, RuntimeError) as e:
+                    print(f"WARNING: diagram for segment {seg_id} failed ({e}) - trying stock footage", file=sys.stderr)
+                    clip_path = None
+
+            if clip_path is None:
+                if seg_id not in broll_by_seg:
+                    print(f"WARNING: no B-roll for segment {seg_id} - skipping", file=sys.stderr)
+                    continue
+                clip_path = PROJECT_ROOT / broll_by_seg[seg_id]["local_path"]
+                clip_duration = broll_by_seg[seg_id].get("clip_duration", 0)
+
             frames = []
             if template.get("caption_highlight", True):
                 frames = build_caption_frames(text, ts.get("words", []), ts["start"], duration)
@@ -376,12 +406,12 @@ def main():
             if frames:
                 for n, (word_idx, t_start, t_end) in enumerate(frames):
                     png = tmp / f"caption_{seg_id}_{n}.png"
-                    render_caption_png(text, template, resolution, png, highlight_index=word_idx)
+                    render_caption_png(text, seg_template, resolution, png, highlight_index=word_idx)
                     caption_frames.append((png, t_start, t_end))
             else:
                 # No word timings (old timestamps file) or highlight turned off: static caption
                 png = tmp / f"caption_{seg_id}.png"
-                render_caption_png(text, template, resolution, png)
+                render_caption_png(text, seg_template, resolution, png)
                 caption_frames.append((png, 0.0, duration))
 
             seg_out = tmp / f"segment_{seg_id}.mp4"

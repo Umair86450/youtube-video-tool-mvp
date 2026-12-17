@@ -23,6 +23,8 @@ Implement in this order (each depends on the previous producing its output file)
 4. `pipeline/assemble.py` — everything → draft/final video (FFmpeg)
 5. `pipeline/review_ui.py` — Streamlit review app wiring 1–4 together
 
+Optional hybrid layer (branch `feature/diagram-hybrid`): `pipeline/plan_visuals.py` tags each segment `stock` or `diagram` into `audio/*_visuals.json` (style from `VIDEO_MODE` in `.env`: tech, exam, hybrid), `pipeline/diagram_render.py` draws diagram clips, and `assemble.py` / `broll_match.py` read `*_visuals.json` only if it exists. Without it the pipeline behaves exactly as before.
+
 ## Key Conventions
 
 - **LLM calls go through the Claude Code CLI**, not a direct API SDK: `subprocess.run(["claude", "-p", "--output-format", "json", prompt], capture_output=True, text=True)`. Do not add `anthropic`/`openai` SDK dependencies for this — the CLI is the LLM interface for this project.
@@ -51,6 +53,7 @@ make draft NAME=topic1     # -> output/draft/topic1.mp4
 make review NAME=topic1    # opens the Streamlit review UI in a browser
 make final NAME=topic1     # -> output/final/topic1.mp4 (also triggered from the review UI)
 make pipeline NAME=topic1  # runs segment -> tts -> broll -> draft in sequence
+make hybrid NAME=topic1    # segment -> tts -> visuals -> broll -> draft (stock + diagrams, MODE=tech|exam|hybrid)
 make clean NAME=topic1     # removes topic1's generated audio/output files (keeps footage_cache)
 ```
 

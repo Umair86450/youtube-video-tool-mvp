@@ -173,8 +173,22 @@ The final video is saved at `output/final/mcp.mp4`.
 | `make draft NAME=x` | Build the draft video |
 | `make review NAME=x` | Open the review page |
 | `make final NAME=x` | Build the final video |
-| `make pipeline NAME=x` | Run segment, tts, broll and draft in one go |
+| `make pipeline NAME=x` | Run segment, tts, broll and draft in one go (stock footage only) |
+| `make visuals NAME=x` | Choose stock footage or an animated diagram for each segment |
+| `make hybrid NAME=x` | Run segment, tts, visuals, broll and draft (stock footage + diagrams) |
 | `make clean NAME=x` | Delete generated files for `x` (keeps downloaded clips) |
+
+### Diagram mode (tech and exam videos)
+
+`make hybrid` can replace stock footage with animated diagrams (steps, lists, comparisons, definition cards). Each part of a diagram appears when it is spoken. Set the style in `.env` with `VIDEO_MODE`, or for one run with `make hybrid NAME=x MODE=exam`.
+
+| `VIDEO_MODE` | What you get |
+|---|---|
+| `tech` | Diagrams for processes and architecture, stock footage for the rest |
+| `exam` | Almost every segment is a diagram (definitions, steps, lists, compare) |
+| `hybrid` | Claude picks the best visual for each segment (default) |
+
+`make pipeline` still works as before. If a `_visuals.json` file exists for a name, `broll` and `draft` use it.
 
 ### Tips
 
@@ -187,7 +201,7 @@ The final video is saved at `output/final/mcp.mp4`.
 ## Project structure
 
 ```
-pipeline/          Python code for all 5 steps
+pipeline/          Python code for all steps (plan_visuals.py and diagram_render.py add diagrams)
 scripts/           Your input scripts (.txt)
 templates/         Style settings (default.json) and optional music/
 audio/             Generated: voiceover, segments, timestamps, B-roll JSON

@@ -119,6 +119,22 @@ Ek local CLI/script-based pipeline banani hai jo ek text script input le kar aut
 3. Render **draft** at half-resolution of the template (720×720 at the current 1440 default) for speed → `output/draft/<name>.mp4`
 4. On approval, re-render at **final** resolution (per `templates/default.json`'s `width`/`height`, currently 1440×1440) → `output/final/<name>.mp4`
 
+### 3.5b `pipeline/plan_visuals.py` + `pipeline/diagram_render.py` — Diagram segments (optional)
+
+**Input:** `audio/<name>_segments.json`, `VIDEO_MODE` (`.env` or `--mode`): `tech`, `exam` or `hybrid` (default)
+
+**Process:** one Claude CLI call tags every segment `stock` or `diagram` and writes a short diagram spec for diagram segments. A bad spec falls back to `stock`. `broll_match.py` then skips diagram segments, and `assemble.py` renders each diagram as a clip whose parts appear on the spoken words (word timings from 3.2).
+
+**Output** (`audio/<name>_visuals.json`):
+```json
+[
+  { "segment_id": 0, "mode": "stock" },
+  { "segment_id": 1, "mode": "diagram",
+    "diagram": { "type": "flow", "title": "How OCR works", "items": [ { "label": "Photo", "sub": "Capture" } ] } }
+]
+```
+Diagram types: `flow` (2-6 items), `list` (2-5), `compare` (`left`/`right` with `points`), `card` (`text`). If the file does not exist the pipeline is stock-only, as before.
+
 ### 3.6 `pipeline/review_ui.py` — Review Interface
 
 **Input:** Draft video + segments/broll JSON
@@ -156,6 +172,8 @@ Managed via **uv** (project already initialized — `pyproject.toml` + `.venv` e
 To add a new dependency later: `uv add <package>`. To run any script: `uv run python pipeline/<script>.py` (no manual venv activation needed).
 
 ## 6. Environment Variables (`.env`, not committed)
+
+`VIDEO_MODE` (optional): `tech`, `exam` or `hybrid`. Used by `plan_visuals.py`.
 
 Copy `.env.example` to `.env` and fill in the real key:
 

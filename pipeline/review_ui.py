@@ -78,6 +78,13 @@ def main():
     name = get_name()
     segments, broll = load_state(name)
     broll_by_seg = {b["segment_id"]: b for b in broll}
+    visuals_path = AUDIO_DIR / f"{name}_visuals.json"
+    diagram_by_seg = {}
+    if visuals_path.exists():
+        diagram_by_seg = {
+            v["segment_id"]: v["diagram"]
+            for v in json.loads(visuals_path.read_text(encoding="utf-8")) if v["mode"] == "diagram"
+        }
 
     st.title(f"Review: {name}")
 
@@ -104,7 +111,9 @@ def main():
         cols = st.columns([1, 2, 1])
 
         with cols[0]:
-            if entry:
+            if seg_id in diagram_by_seg:
+                st.info(f"Diagram: {diagram_by_seg[seg_id]['type']}")
+            elif entry:
                 clip_path = PROJECT_ROOT / entry["local_path"]
                 if clip_path.exists():
                     st.video(str(clip_path))
@@ -117,7 +126,7 @@ def main():
             st.caption(f"Keywords: {', '.join(seg['keywords'])}")
 
         with cols[2]:
-            if st.button("Show alternatives", key=f"alt_{seg_id}"):
+            if seg_id not in diagram_by_seg and st.button("Show alternatives", key=f"alt_{seg_id}"):
                 st.session_state[f"show_alt_{seg_id}"] = True
 
         if st.session_state.get(f"show_alt_{seg_id}"):

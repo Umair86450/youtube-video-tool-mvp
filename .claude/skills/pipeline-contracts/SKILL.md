@@ -30,6 +30,18 @@ Produced by `tts.py`. Consumed by `assemble.py` (for text-overlay timing) and `r
 - `segment_id` must reference an `id` from the segments file — never introduce a separate numbering scheme
 - `start`/`end` are floats, seconds, relative to the full voiceover track (not per-segment-relative)
 
+## Visuals — `audio/<name>_visuals.json` (optional)
+Produced by `plan_visuals.py`. Consumed by `broll_match.py`, `assemble.py`, `review_ui.py`. If absent, every segment is stock.
+```json
+[
+  { "segment_id": 0, "mode": "stock" },
+  { "segment_id": 1, "mode": "diagram", "diagram": { "type": "card", "title": "Pixel", "text": "Every pixel is a number." } }
+]
+```
+- `mode` is `stock` or `diagram`; `diagram` exists only when mode is `diagram`
+- Diagram types and limits are defined by `normalize_spec()` in `diagram_render.py`
+- Diagram segments have no entry in the broll file
+
 ## B-roll matches — `audio/<name>_broll.json`
 Produced by `broll_match.py`. Consumed by `assemble.py` and `review_ui.py`.
 ```json
