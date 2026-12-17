@@ -8,5 +8,9 @@
   "highlight_color": "#FFD700",
   "transition": "fade",
   "transition_duration": 0.3,
-  "caption_position": "center-bottom-safe-zone"
+  "caption_position": "center-bottom-safe-zone",
+  "music_volume": 0.3,
+  "music_fade_in": 1.5,
+  "music_fade_out": 2.5,
+  "caption_highlight": true
 }

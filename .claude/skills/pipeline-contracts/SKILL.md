@@ -22,9 +22,11 @@ Produced by `segment.py`. Consumed by `tts.py` and `broll_match.py`.
 Produced by `tts.py`. Consumed by `assemble.py` (for text-overlay timing) and `review_ui.py`.
 ```json
 [
-  { "segment_id": 0, "start": 0.0, "end": 5.8 }
+  { "segment_id": 0, "start": 0.0, "end": 5.8,
+    "words": [ { "text": "In", "start": 0.0, "end": 0.2 } ] }
 ]
 ```
+- `words` is optional (older files lack it). Word `start`/`end` are seconds on the full voiceover track. `assemble.py` uses it for word-by-word caption highlight and falls back to a static caption when it is missing.
 - `segment_id` must reference an `id` from the segments file — never introduce a separate numbering scheme
 - `start`/`end` are floats, seconds, relative to the full voiceover track (not per-segment-relative)
 

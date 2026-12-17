@@ -101,7 +101,11 @@ def wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont
     return lines
 
 
-def render_caption_png(text: str, template: dict, resolution: tuple, out_path: Path):
+def render_caption_png(
+    text: str, template: dict, resolution: tuple, out_path: Path, highlight_index: int | None = None,
+):
+    """Draw one caption frame. `highlight_index` is the word (by position in
+    text.split()) drawn in the template's highlight_color; None = no highlight."""
     w, h = resolution
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
@@ -122,6 +126,7 @@ def render_caption_png(text: str, template: dict, resolution: tuple, out_path: P
     y = h - bottom_margin - total_height
 
     pad_x, pad_y = 20, 10
+    word_index = 0
     for line, bbox, line_h in zip(lines, line_boxes, line_heights):
         line_w = bbox[2] - bbox[0]
         x = (w - line_w) // 2
@@ -129,10 +134,42 @@ def render_caption_png(text: str, template: dict, resolution: tuple, out_path: P
             [x - pad_x, y - pad_y, x + line_w + pad_x, y + line_h + pad_y],
             fill=(0, 0, 0, 140),
         )
-        draw.text((x, y - bbox[1]), line, font=font, fill=template["text_color"])
+        # Draw word by word so one word can use a different color. Each word's x
+        # comes from the width of the text before it, so spacing stays natural.
+        words_in_line = line.split()
+        for i, word in enumerate(words_in_line):
+            prefix = " ".join(words_in_line[:i]) + (" " if i else "")
+            word_x = x + draw.textlength(prefix, font=font)
+            color = template["highlight_color"] if word_index == highlight_index else template["text_color"]
+            draw.text((word_x, y - bbox[1]), word, font=font, fill=color)
+            word_index += 1
         y += line_h + line_gap
 
     img.save(out_path)
+
+
+def build_caption_frames(text: str, words: list, seg_start: float, duration: float) -> list:
+    """Return [(highlight_index, t_start, t_end)] covering 0..duration, relative
+    to the segment clip. One entry per displayed word.
+
+    TTS can split words differently from text.split() (numbers, hyphens), so each
+    displayed word is mapped onto the TTS word at the same relative position."""
+    display_count = len(text.split())
+    if not words or display_count == 0:
+        return []
+
+    starts = []
+    for i in range(display_count):
+        tts_word = words[min(len(words) - 1, i * len(words) // display_count)]
+        starts.append(max(tts_word["start"] - seg_start, 0.0))
+    starts[0] = 0.0  # show the caption from the first frame of the segment
+
+    frames = []
+    for i, t_start in enumerate(starts):
+        t_end = starts[i + 1] if i + 1 < display_count else duration
+        if t_end > t_start:
+            frames.append((i, t_start, min(t_end, duration)))
+    return frames
 
 
 def compute_start_offset(clip_duration: float, needed_duration: float) -> float:
@@ -150,9 +187,11 @@ def compute_start_offset(clip_duration: float, needed_duration: float) -> float:
 
 
 def render_segment_clip(
-    clip_path: Path, clip_duration: float, duration: float, resolution: tuple, caption_png: Path,
+    clip_path: Path, clip_duration: float, duration: float, resolution: tuple, caption_frames: list,
     transition_duration: float, preset: str, crf: int, out_path: Path,
 ):
+    """`caption_frames` is [(png_path, t_start, t_end)]. A single frame covering
+    the whole segment gives a static caption; many frames give word highlight."""
     w, h = resolution
     fade_dur = min(transition_duration, max(duration / 2 - 0.01, 0.01))
     fade_out_start = max(duration - fade_dur, 0)
@@ -163,7 +202,12 @@ def render_segment_clip(
         f"fade=t=in:st=0:d={fade_dur:.3f},"
         f"fade=t=out:st={fade_out_start:.3f}:d={fade_dur:.3f}"
     )
-    filter_complex = f"[0:v]{bg_filter}[bg];[bg][1:v]overlay=0:0[out]"
+    chain = [f"[0:v]{bg_filter}[v0]"]
+    for i, (_, t_start, t_end) in enumerate(caption_frames):
+        chain.append(
+            f"[v{i}][{i + 1}:v]overlay=0:0:enable='between(t,{t_start:.3f},{t_end:.3f})'[v{i + 1}]"
+        )
+    filter_complex = ";".join(chain)
 
     offset = compute_start_offset(clip_duration, duration)
     if offset > 0:
@@ -176,12 +220,16 @@ def render_segment_clip(
         # duration) - must loop from the start to fill the required duration.
         input_args = ["-stream_loop", "-1", "-i", str(clip_path)]
 
+    caption_inputs = []
+    for png_path, _, _ in caption_frames:
+        caption_inputs += ["-i", str(png_path)]
+
     cmd = [
         "ffmpeg", "-y",
         *input_args,
-        "-i", str(caption_png),
+        *caption_inputs,
         "-filter_complex", filter_complex,
-        "-map", "[out]",
+        "-map", f"[v{len(caption_frames)}]",
         "-t", f"{duration:.3f}",
         "-an", "-r", "30",
         "-c:v", "libx264", "-preset", preset, "-crf", str(crf),
@@ -215,13 +263,27 @@ def find_music_track():
     return tracks[0] if tracks else None
 
 
-def mux_audio(video_path: Path, voice_path: Path, music_path, out_path: Path):
+def audio_duration(path: Path) -> float:
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+        check=True, capture_output=True, text=True,
+    )
+    return float(result.stdout.strip())
+
+
+def mux_audio(video_path: Path, voice_path: Path, music_path, template: dict, out_path: Path):
     if music_path:
+        total = audio_duration(voice_path)
+        fade_in = template.get("music_fade_in", 1.5)
+        fade_out = template.get("music_fade_out", 2.5)
+        volume = template.get("music_volume", 0.3)
         cmd = [
             "ffmpeg", "-y",
-            "-i", str(video_path), "-i", str(voice_path), "-i", str(music_path),
+            "-i", str(video_path), "-i", str(voice_path),
+            "-stream_loop", "-1", "-i", str(music_path),  # loop short tracks to cover the video
             "-filter_complex",
-            "[2:a]volume=0.25[music_low];"
+            f"[2:a]atrim=0:{total:.3f},volume={volume},"
+            f"afade=t=in:d={fade_in},afade=t=out:st={max(total - fade_out, 0):.3f}:d={fade_out}[music_low];"
             "[music_low][1:a]sidechaincompress=threshold=0.05:ratio=8:attack=5:release=200[ducked];"
             "[1:a][ducked]amix=inputs=2:duration=first[aout]",
             "-map", "0:v", "-map", "[aout]",
@@ -278,6 +340,7 @@ def main():
     durations = compute_segment_durations(timestamps)
     broll_by_seg = {b["segment_id"]: b for b in broll}
     text_by_seg = {s["id"]: s["text"] for s in segments}
+    ts_by_seg = {t["segment_id"]: t for t in timestamps}
 
     out_dir = OUTPUT_DIR / mode
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -305,12 +368,25 @@ def main():
             clip_duration = broll_by_seg[seg_id].get("clip_duration", 0)
             text = text_by_seg.get(seg_id, "")
 
-            caption_png = tmp / f"caption_{seg_id}.png"
-            render_caption_png(text, template, resolution, caption_png)
+            ts = ts_by_seg[seg_id]
+            frames = []
+            if template.get("caption_highlight", True):
+                frames = build_caption_frames(text, ts.get("words", []), ts["start"], duration)
+            caption_frames = []
+            if frames:
+                for n, (word_idx, t_start, t_end) in enumerate(frames):
+                    png = tmp / f"caption_{seg_id}_{n}.png"
+                    render_caption_png(text, template, resolution, png, highlight_index=word_idx)
+                    caption_frames.append((png, t_start, t_end))
+            else:
+                # No word timings (old timestamps file) or highlight turned off: static caption
+                png = tmp / f"caption_{seg_id}.png"
+                render_caption_png(text, template, resolution, png)
+                caption_frames.append((png, 0.0, duration))
 
             seg_out = tmp / f"segment_{seg_id}.mp4"
             render_segment_clip(
-                clip_path, clip_duration, duration, resolution, caption_png,
+                clip_path, clip_duration, duration, resolution, caption_frames,
                 template["transition_duration"], settings["preset"], settings["crf"], seg_out,
             )
             segment_clip_paths.append(seg_out)
@@ -323,7 +399,7 @@ def main():
 
         music_path = find_music_track()
         out_path = out_dir / f"{name}.mp4"
-        mux_audio(concatenated, voice_path, music_path, out_path)
+        mux_audio(concatenated, voice_path, music_path, template, out_path)
 
     print(f"Wrote {mode} render to {out_path}")
 

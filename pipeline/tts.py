@@ -61,6 +61,7 @@ def compute_segment_timestamps(word_boundaries: list, script_chars: str, char_se
     expected_ids = sorted(set(char_segment_ids))
 
     segment_bounds = {}
+    segment_words = {}
     cursor = 0
     unmatched = []
     for wb in word_boundaries:
@@ -78,6 +79,9 @@ def compute_segment_timestamps(word_boundaries: list, script_chars: str, char_se
 
         start = wb["offset"] / TICKS_PER_SECOND
         end = (wb["offset"] + wb["duration"]) / TICKS_PER_SECOND
+        segment_words.setdefault(seg_id, []).append(
+            {"text": wb["text"], "start": round(start, 2), "end": round(end, 2)}
+        )
         if seg_id not in segment_bounds:
             segment_bounds[seg_id] = [start, end]
         else:
@@ -98,7 +102,12 @@ def compute_segment_timestamps(word_boundaries: list, script_chars: str, char_se
         )
 
     return [
-        {"segment_id": seg_id, "start": round(bounds[0], 2), "end": round(bounds[1], 2)}
+        {
+            "segment_id": seg_id,
+            "start": round(bounds[0], 2),
+            "end": round(bounds[1], 2),
+            "words": segment_words[seg_id],
+        }
         for seg_id, bounds in sorted(segment_bounds.items())
     ]
 

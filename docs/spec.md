@@ -63,9 +63,11 @@ Ek local CLI/script-based pipeline banani hai jo ek text script input le kar aut
 - `audio/<name>_timestamps.json`:
 ```json
 [
-  { "segment_id": 0, "start": 0.0, "end": 5.8 }
+  { "segment_id": 0, "start": 0.0, "end": 5.8,
+    "words": [ { "text": "In", "start": 0.0, "end": 0.2 } ] }
 ]
 ```
+`words` is optional. It drives word-by-word caption highlight in `assemble.py`.
 
 ### 3.3 `pipeline/broll_match.py` — B-roll Matching
 
