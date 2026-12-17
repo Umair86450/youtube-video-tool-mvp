@@ -1,13 +1,13 @@
 # Social Media Video Tool (Local MVP)
 
-Turn a plain text script into a short social media video with matching stock footage, an AI voiceover and burned-in captions.
+Turn a plain text script into a short social media video with matching stock footage (or animated diagrams), an AI voiceover, word-by-word captions and background music.
 
 You write the script. The tool does the rest:
 
 1. Splits the script into short parts.
 2. Creates a voiceover.
-3. Finds matching B-roll clips from Pexels.
-4. Builds a draft video.
+3. Finds matching B-roll clips from Pexels, or draws an animated diagram for segments that stock footage can't explain (optional, see [Diagram mode](#diagram-mode-tech-and-exam-videos)).
+4. Builds a draft video with highlighted captions and background music.
 5. Lets you review and swap clips in a browser.
 6. Renders the final video.
 
@@ -40,8 +40,9 @@ The pipeline has 5 steps. Each step reads the files made by the step before it a
 |---|---|---|---|---|
 | 1. Segment | `pipeline/segment.py` | `scripts/<name>.txt` | `audio/<name>_segments.json` | Claude splits the script into parts of about 5 seconds each and writes 2 to 4 visual search keywords for each part (for example "person typing on laptop"). |
 | 2. Voiceover | `pipeline/tts.py` | segments JSON | `audio/<name>.mp3`, `audio/<name>_timestamps.json` | Edge-TTS reads the full script aloud and returns the exact time of each spoken word. The tool maps those words back to the script to get the start and end time of each segment. |
-| 3. B-roll match | `pipeline/broll_match.py` | segments JSON | `audio/<name>_broll.json`, `footage_cache/*.mp4` | Searches Pexels with each segment's keywords, then Claude picks the best clip for each segment. Clips are downloaded and cached. |
-| 4. Assemble | `pipeline/assemble.py` | all of the above + `templates/default.json` | `output/draft/<name>.mp4` or `output/final/<name>.mp4` | FFmpeg crops each clip to square, adds captions and fades, joins all clips and adds the voiceover (plus music if present). |
+| 3a. Visuals (optional) | `pipeline/plan_visuals.py` | segments JSON | `audio/<name>_visuals.json` | Claude tags each segment `stock` or `diagram` and writes a short diagram spec for diagram segments. Style comes from `VIDEO_MODE`. Only runs with `make visuals` or `make hybrid`. |
+| 3. B-roll match | `pipeline/broll_match.py` | segments JSON | `audio/<name>_broll.json`, `footage_cache/*.mp4` | Searches Pexels with each segment's keywords, then Claude picks the best clip for each segment. Clips are downloaded and cached. Segments tagged `diagram` are skipped. |
+| 4. Assemble | `pipeline/assemble.py` | all of the above + `templates/default.json` | `output/draft/<name>.mp4` or `output/final/<name>.mp4` | FFmpeg crops each clip to square, adds captions and fades, joins all clips and adds the voiceover (plus music if present). Diagram segments are drawn by `pipeline/diagram_render.py`. |
 | 5. Review | `pipeline/review_ui.py` | all of the above | final video | A Streamlit page in the browser. Watch the draft, swap any clip you don't like, then click "Approve & Render Final". |
 
 ### Draft vs final render
@@ -53,8 +54,11 @@ The pipeline has 5 steps. Each step reads the files made by the step before it a
 
 ### Voice and caption sync
 
+- The word being spoken is highlighted in the caption (gold by default). Turn it off with `"caption_highlight": false` in `templates/default.json`.
+
 - Edge-TTS gives a timestamp for every spoken word.
 - Each word is matched back to the script text by its characters, not by word count. This keeps timing correct even when words like "AI-powered" or "CRM," are split differently by the voice engine.
+- `tts.py` saves each word's start and end time in `<name>_timestamps.json` (`words`). Older files without it still work, with a plain caption.
 - Each clip runs until the next segment starts, so pauses between sentences don't cause the video to drift from the audio.
 
 ---
@@ -146,6 +150,12 @@ PEXELS_API_KEY=your_pexels_key_here
 | Claude | No key | Uses your `claude auth login` session | Uses your Claude plan |
 | Edge-TTS | No key | Works without login | Free |
 
+Optional setting in the same file (not a key):
+
+```
+VIDEO_MODE=hybrid     # tech, exam or hybrid, used by make hybrid
+```
+
 Never share or commit your `.env` file.
 
 ---
@@ -153,7 +163,7 @@ Never share or commit your `.env` file.
 ## Usage
 
 1. Put your script in `scripts/<name>.txt` (for example `scripts/mcp.txt`).
-2. Run the steps:
+2. Run the steps. `NAME` is the file name **without** `.txt` or any other extension (`NAME=mcp`, not `NAME=mcp.txt`):
 
 ```bash
 make pipeline NAME=mcp   # segment, voiceover, B-roll, draft
@@ -188,11 +198,28 @@ The final video is saved at `output/final/mcp.mp4`.
 | `exam` | Almost every segment is a diagram (definitions, steps, lists, compare) |
 | `hybrid` | Claude picks the best visual for each segment (default) |
 
-`make pipeline` still works as before. If a `_visuals.json` file exists for a name, `broll` and `draft` use it.
+**Going back to the old way (stock footage only):**
+
+```bash
+rm audio/<name>_visuals.json        # only needed if you ran make hybrid before
+make pipeline NAME=<name>
+```
+
+`make pipeline` never makes diagrams, but `broll` and `draft` use a `_visuals.json` file if one exists for that name. Delete it to get stock footage for every segment (then run `make broll` again, because diagram segments had no clip downloaded).
+
+| I want | Command |
+|---|---|
+| Stock footage only | `make pipeline NAME=x` |
+| Stock + diagrams (Claude chooses) | `make hybrid NAME=x` |
+| Mostly diagrams (exam notes) | `make hybrid NAME=x MODE=exam` |
+| Tech explainer | `make hybrid NAME=x MODE=tech` |
+
+Diagram types: `flow` (steps), `list` (points), `compare` (two columns), `card` (definition or formula). If a diagram can't be built, that segment uses stock footage.
 
 ### Tips
 
-- **Background music:** put an `.mp3` in `templates/music/`. It is mixed in quietly and drops lower while the voice speaks.
+- **Background music:** put an `.mp3` in `templates/music/` (the first file by name is used). It loops if the video is longer, fades in and out, and drops lower while the voice speaks. Music files are not committed to git, so add your own after cloning. Royalty-free sources: Pixabay Music, YouTube Audio Library.
+- **Music and caption settings** (`templates/default.json`): `music_volume` (default 0.3), `music_fade_in`, `music_fade_out`, `caption_highlight`, `diagram_font_size`.
 - **Don't rerun `make pipeline` after reviewing.** It splits the script again and picks new clips. Use `make draft` or `make final` instead.
 - **Moved the project folder?** Run `rm -rf .venv && uv sync`.
 
@@ -203,7 +230,8 @@ The final video is saved at `output/final/mcp.mp4`.
 ```
 pipeline/          Python code for all steps (plan_visuals.py and diagram_render.py add diagrams)
 scripts/           Your input scripts (.txt)
-templates/         Style settings (default.json) and optional music/
+templates/         Style settings (default.json) and music/ (your own .mp3, not in git)
+demo/              Standalone diagram video demo (diagram_demo.py)
 audio/             Generated: voiceover, segments, timestamps, B-roll JSON
 footage_cache/     Generated: downloaded Pexels clips + usage_log.json
 output/draft/      Generated: draft videos
