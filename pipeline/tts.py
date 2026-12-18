@@ -13,15 +13,21 @@ Edge-TTS specifics that matter here (verified against the 7.2.8 API, still true 
 
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 
 import edge_tts
+from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 AUDIO_DIR = PROJECT_ROOT / "audio"
 
-VOICE = "en-US-GuyNeural"
+load_dotenv(PROJECT_ROOT / ".env")
+# Any Edge-TTS voice name; set TTS_VOICE in .env to change it (see .env.example)
+VOICE = os.environ.get("TTS_VOICE") or "en-US-GuyNeural"
+# Speaking speed, e.g. "-10%" is slower, "+0%" is normal. Set TTS_RATE in .env to change it.
+RATE = os.environ.get("TTS_RATE") or "-10%"
 TICKS_PER_SECOND = 1e7
 
 
@@ -46,7 +52,7 @@ def build_char_to_segment_map(segments: list) -> tuple[str, list]:
 
 async def synthesize(full_text: str, out_mp3: Path) -> list:
     """Generate speech audio, return the list of WordBoundary chunks in order."""
-    communicate = edge_tts.Communicate(full_text, VOICE, boundary="WordBoundary")
+    communicate = edge_tts.Communicate(full_text, VOICE, rate=RATE, boundary="WordBoundary")
     word_boundaries = []
     with open(out_mp3, "wb") as f:
         async for chunk in communicate.stream():
